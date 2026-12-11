@@ -5,3 +5,7 @@ __pycache__/
 tmp/
 backups/
 .last*
+tray/assets/
+Grok Bot Updater.app/
+verify-shots/
+*.tgz

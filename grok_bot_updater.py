@@ -8,8 +8,10 @@ MIT License. Copyright (c) 2026 Xin Li.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import logging
+import os
 import shutil
 import subprocess
 import sys
@@ -31,9 +33,16 @@ STATUS_PATH = Path.home() / "Library/Application Support/Grok Bot/desktop-status
 DEFAULT_STATE_DIR = Path.home() / "Library/Application Support/grok-bot-auto-updater"
 DEFAULT_LOG_DIR = Path.home() / "Library/Logs/grok-bot-auto-updater"
 USER_AGENT = (
-    "grok-bot-auto-updater/1.0 "
+    "grok-bot-auto-updater/1.1 "
     "(+https://github.com/BluePandaLi/grok-bot-auto-updater)"
 )
+LOCK_NAME = "updater.lock"
+PAUSE_NAME = "paused"
+STATUS_NAME = "status.json"
+
+
+def now_iso() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
 def setup_logging(log_dir: Path, verbose: bool) -> None:
@@ -101,6 +110,96 @@ def parse_version(v: str) -> Tuple[int, ...]:
 
 def version_newer(candidate: str, current: str) -> bool:
     return parse_version(candidate) > parse_version(current)
+
+
+def pause_path(state_dir: Path) -> Path:
+    return state_dir / PAUSE_NAME
+
+
+def status_path(state_dir: Path) -> Path:
+    return state_dir / STATUS_NAME
+
+
+def is_paused(state_dir: Path) -> bool:
+    return pause_path(state_dir).exists()
+
+
+def set_paused(state_dir: Path, paused: bool) -> None:
+    state_dir.mkdir(parents=True, exist_ok=True)
+    p = pause_path(state_dir)
+    if paused:
+        p.write_text(now_iso() + "\n", encoding="utf-8")
+    elif p.exists():
+        p.unlink()
+    write_status(
+        state_dir,
+        {
+            "paused": paused,
+            "lastMessage": "自动更新已暂停" if paused else "自动更新已恢复",
+        },
+    )
+
+
+def load_status(state_dir: Path) -> dict:
+    path = status_path(state_dir)
+    data: dict = {}
+    if path.exists():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            data = {}
+    if not isinstance(data, dict):
+        data = {}
+    data["paused"] = is_paused(state_dir)
+    return data
+
+
+def write_status(state_dir: Path, patch: dict) -> dict:
+    state_dir.mkdir(parents=True, exist_ok=True)
+    data = load_status(state_dir)
+    data.update(patch)
+    data["paused"] = is_paused(state_dir)
+    data["updatedAt"] = now_iso()
+    try:
+        if APP_PATH.exists():
+            data.setdefault("installedVersion", read_app_version())
+    except Exception:
+        pass
+    tmp = status_path(state_dir).with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp.replace(status_path(state_dir))
+    return data
+
+
+class UpdateLock:
+    """Exclusive lock so LaunchAgent and the tray never install at once."""
+
+    def __init__(self, state_dir: Path):
+        self.path = state_dir / LOCK_NAME
+        self.fd: Optional[int] = None
+
+    def acquire(self, blocking: bool = False) -> bool:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.fd = os.open(str(self.path), os.O_CREAT | os.O_RDWR, 0o644)
+        flags = fcntl.LOCK_EX | (0 if blocking else fcntl.LOCK_NB)
+        try:
+            fcntl.flock(self.fd, flags)
+        except BlockingIOError:
+            os.close(self.fd)
+            self.fd = None
+            return False
+        os.ftruncate(self.fd, 0)
+        os.write(self.fd, f"{os.getpid()} {now_iso()}\n".encode())
+        return True
+
+    def release(self) -> None:
+        if self.fd is None:
+            return
+        try:
+            fcntl.flock(self.fd, fcntl.LOCK_UN)
+        finally:
+            os.close(self.fd)
+            self.fd = None
 
 
 def fetch_update_info(current_version: str) -> Optional[dict]:
@@ -305,6 +404,16 @@ def install_update(download_url: str, new_version: str, state_dir: Path) -> dict
     state_dir.mkdir(parents=True, exist_ok=True)
     (state_dir / "tmp").mkdir(parents=True, exist_ok=True)
     current = read_app_version()
+    write_status(
+        state_dir,
+        {
+            "running": True,
+            "lastResult": "installing",
+            "lastMessage": f"正在安装 {new_version}…",
+            "feedVersion": new_version,
+            "installedVersion": current,
+        },
+    )
     backup = backup_app(state_dir, current)
     work = Path(tempfile.mkdtemp(prefix="grokbot-upd-", dir=str(state_dir / "tmp")))
     try:
@@ -372,6 +481,30 @@ def install_update(download_url: str, new_version: str, state_dir: Path) -> dict
         shutil.rmtree(work, ignore_errors=True)
 
 
+def refresh_installed_status(state_dir: Path) -> dict:
+    try:
+        ver = read_app_version()
+    except Exception as e:
+        return write_status(
+            state_dir,
+            {
+                "installedVersion": None,
+                "lastError": str(e),
+                "lastResult": "error",
+                "lastMessage": f"无法读取 Grok Bot 版本: {e}",
+            },
+        )
+    desk = read_status()
+    return write_status(
+        state_dir,
+        {
+            "installedVersion": ver,
+            "signedIn": desk.get("signedIn"),
+            "running": False,
+        },
+    )
+
+
 def main(argv: Optional[list] = None) -> int:
     parser = argparse.ArgumentParser(
         description="Grok Bot auto updater (official feed + signature checks)"
@@ -386,28 +519,146 @@ def main(argv: Optional[list] = None) -> int:
         action="store_true",
         help="Install from feed even if version compare is inconclusive",
     )
+    parser.add_argument(
+        "--status",
+        action="store_true",
+        help="Print tray status.json and exit",
+    )
+    parser.add_argument(
+        "--set-paused",
+        choices=("true", "false"),
+        help="Pause or resume automatic updates",
+    )
+    parser.add_argument(
+        "--ignore-pause",
+        action="store_true",
+        help="Run even when paused (used by tray 'Check Now')",
+    )
     parser.add_argument("--state-dir", default=str(DEFAULT_STATE_DIR))
     parser.add_argument("--log-dir", default=str(DEFAULT_LOG_DIR))
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args(argv)
 
     state_dir = Path(args.state_dir)
+    state_dir.mkdir(parents=True, exist_ok=True)
+
+    if args.set_paused is not None:
+        setup_logging(Path(args.log_dir), args.verbose)
+        set_paused(state_dir, args.set_paused == "true")
+        print(json.dumps(load_status(state_dir), indent=2, ensure_ascii=False))
+        return 0
+
+    if args.status:
+        data = refresh_installed_status(state_dir)
+        print(json.dumps(data, indent=2, ensure_ascii=False))
+        return 0
+
     setup_logging(Path(args.log_dir), args.verbose)
     logging.info("grok-bot-auto-updater starting")
 
+    lock = UpdateLock(state_dir)
+    if not lock.acquire(blocking=False):
+        msg = "另一个更新进程正在运行"
+        logging.info(msg)
+        write_status(
+            state_dir,
+            {
+                "lastResult": "busy",
+                "lastMessage": msg,
+                "lastCheckAt": now_iso(),
+                "lastCheckOk": True,
+                "running": True,
+            },
+        )
+        print(json.dumps({"ok": True, "busy": True, "message": msg}, ensure_ascii=False))
+        return 0
+
     try:
+        if is_paused(state_dir) and not args.ignore_pause and not args.check_only:
+            msg = "自动更新已暂停，跳过"
+            logging.info(msg)
+            write_status(
+                state_dir,
+                {
+                    "lastResult": "paused",
+                    "lastMessage": msg,
+                    "lastCheckAt": now_iso(),
+                    "lastCheckOk": True,
+                    "running": False,
+                    "paused": True,
+                },
+            )
+            print(json.dumps({"ok": True, "paused": True, "message": msg}, ensure_ascii=False))
+            return 0
+
+        write_status(
+            state_dir,
+            {
+                "running": True,
+                "lastResult": "checking",
+                "lastMessage": "正在检查更新…",
+                "lastCheckAt": now_iso(),
+            },
+        )
+
         current = read_app_version()
         if args.check_only:
             info = fetch_update_info(current)
-            print(json.dumps({"installed": current, "update": info}, indent=2))
+            result = {"installed": current, "update": info}
+            write_status(
+                state_dir,
+                {
+                    "installedVersion": current,
+                    "feedVersion": None if not info else info.get("name"),
+                    "lastResult": (
+                        "update_available" if info and version_newer(info["name"], current) else "up_to_date"
+                    ),
+                    "lastMessage": (
+                        f"发现新版本 {info['name']}"
+                        if info and version_newer(info["name"], current)
+                        else "已是最新"
+                    ),
+                    "lastCheckAt": now_iso(),
+                    "lastCheckOk": True,
+                    "running": False,
+                    "lastError": None,
+                },
+            )
+            print(json.dumps(result, indent=2))
             return 0
 
         info = fetch_update_info(current)
         if not info:
+            write_status(
+                state_dir,
+                {
+                    "installedVersion": current,
+                    "feedVersion": None,
+                    "lastResult": "up_to_date",
+                    "lastMessage": "已是最新",
+                    "lastCheckAt": now_iso(),
+                    "lastCheckOk": True,
+                    "running": False,
+                    "lastError": None,
+                },
+            )
             logging.info("Nothing to do")
             print(json.dumps({"ok": True, "updated": False, "version": current}))
             return 0
         if not args.force_install and not version_newer(info["name"], current):
+            write_status(
+                state_dir,
+                {
+                    "installedVersion": current,
+                    "feedVersion": info["name"],
+                    "lastResult": "up_to_date",
+                    "lastMessage": "已是最新",
+                    "lastCheckAt": now_iso(),
+                    "lastCheckOk": True,
+                    "running": False,
+                    "lastError": None,
+                },
+            )
             logging.info("Already up to date (%s)", current)
             print(
                 json.dumps(
@@ -422,12 +673,53 @@ def main(argv: Optional[list] = None) -> int:
             return 0
         result = install_update(info["url"], info["name"], state_dir)
         result["updated"] = True
+        write_status(
+            state_dir,
+            {
+                "installedVersion": result.get("to", current),
+                "feedVersion": result.get("to"),
+                "lastResult": "updated",
+                "lastMessage": f"已更新到 {result.get('to')}",
+                "lastCheckAt": now_iso(),
+                "lastCheckOk": True,
+                "running": False,
+                "lastError": None,
+                "lastSuccessAt": now_iso(),
+            },
+        )
         print(json.dumps(result, indent=2))
         return 0
     except Exception as e:
         logging.exception("Updater failed: %s", e)
+        try:
+            ver = read_app_version() if APP_PATH.exists() else None
+        except Exception:
+            ver = None
+        write_status(
+            state_dir,
+            {
+                "installedVersion": ver,
+                "lastResult": "error",
+                "lastMessage": f"失败: {e}",
+                "lastCheckAt": now_iso(),
+                "lastCheckOk": False,
+                "running": False,
+                "lastError": str(e),
+            },
+        )
         print(json.dumps({"ok": False, "error": str(e)}))
         return 1
+    finally:
+        # Clear running unless another process holds the lock next.
+        try:
+            st = load_status(state_dir)
+            if st.get("running") and st.get("lastResult") == "checking":
+                write_status(state_dir, {"running": False})
+            elif st.get("lastResult") not in ("installing",):
+                write_status(state_dir, {"running": False})
+        except Exception:
+            pass
+        lock.release()
 
 
 if __name__ == "__main__":

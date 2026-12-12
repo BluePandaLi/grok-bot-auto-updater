@@ -6,27 +6,33 @@ LABEL="com.xinli.grok-bot-auto-updater"
 TRAY_LABEL="com.xinli.grok-bot-auto-updater-tray"
 PLIST="$HOME/Library/LaunchAgents/${LABEL}.plist"
 TRAY_PLIST="$HOME/Library/LaunchAgents/${TRAY_LABEL}.plist"
-BIN="$ROOT/grok-bot-updater"
-APP="$ROOT/Grok Bot Updater.app"
+APP_NAME="Grok Bot Updater.app"
+STAGED_APP="$ROOT/$APP_NAME"
+DEST_APP="/Applications/$APP_NAME"
+BIN="$DEST_APP/Contents/MacOS/grok-bot-updater"
+STATE_DIR="$HOME/Library/Application Support/grok-bot-auto-updater"
 UID_NUM="$(id -u)"
 
 chmod +x "$ROOT/install.sh" "$ROOT/uninstall.sh" "$ROOT/build.sh" "$ROOT/tray/build_app.sh" 2>/dev/null || true
 mkdir -p "$HOME/Library/LaunchAgents"
 mkdir -p "$HOME/Library/Logs/grok-bot-auto-updater"
-mkdir -p "$HOME/Library/Application Support/grok-bot-auto-updater/tmp"
+mkdir -p "$STATE_DIR/tmp"
 
-# Remember install root for the tray app (also resolves via sibling path).
-cat > "$HOME/Library/Application Support/grok-bot-auto-updater/tray-config.json" <<EOF
-{
-  "root": "${ROOT}"
-}
-EOF
+if [[ ! -w /Applications ]]; then
+  echo "error: cannot write to /Applications (needed to install $APP_NAME)" >&2
+  exit 1
+fi
 
-echo "Building Swift updater CLI…"
-"$ROOT/build.sh"
-
-echo "Building menu bar app…"
+echo "Building app bundle…"
 "$ROOT/tray/build_app.sh"
+
+echo "Installing to ${DEST_APP}..."
+pkill -f "Grok Bot Updater.app/Contents/MacOS/Grok Bot Updater" 2>/dev/null || true
+sleep 0.3
+rm -rf "$DEST_APP"
+ditto "$STAGED_APP" "$DEST_APP"
+xattr -dr com.apple.quarantine "$DEST_APP" 2>/dev/null || true
+codesign --force --deep --sign - "$DEST_APP"
 
 # Periodic updater. Shared lock + pause flag with the tray.
 cat > "$PLIST" <<EOF
@@ -49,7 +55,7 @@ cat > "$PLIST" <<EOF
   <key>StandardErrorPath</key>
   <string>${HOME}/Library/Logs/grok-bot-auto-updater/launchd.err.log</string>
   <key>WorkingDirectory</key>
-  <string>${ROOT}</string>
+  <string>${STATE_DIR}</string>
   <key>ProcessType</key>
   <string>Background</string>
 </dict>
@@ -68,7 +74,7 @@ cat > "$TRAY_PLIST" <<EOF
   <array>
     <string>/usr/bin/open</string>
     <string>-a</string>
-    <string>${APP}</string>
+    <string>${DEST_APP}</string>
   </array>
   <key>RunAtLoad</key>
   <true/>
@@ -82,7 +88,6 @@ EOF
 
 launchctl bootout "gui/${UID_NUM}/${LABEL}" 2>/dev/null || true
 launchctl bootout "gui/${UID_NUM}/${TRAY_LABEL}" 2>/dev/null || true
-pkill -f "Grok Bot Updater.app/Contents/MacOS/Grok Bot Updater" 2>/dev/null || true
 sleep 0.5
 
 launchctl bootstrap "gui/${UID_NUM}" "$PLIST"
@@ -90,15 +95,15 @@ launchctl enable "gui/${UID_NUM}/${LABEL}" 2>/dev/null || true
 launchctl bootstrap "gui/${UID_NUM}" "$TRAY_PLIST"
 launchctl enable "gui/${UID_NUM}/${TRAY_LABEL}" 2>/dev/null || true
 
-open -a "$APP"
+open -a "$DEST_APP"
 "$BIN" --status >/dev/null 2>&1 || true
 
 echo ""
 echo "Installed:"
+echo "  • App: /Applications/${APP_NAME}"
 echo "  • LaunchAgent ${LABEL} (every 30 minutes + at login)"
-echo "  • Menu bar app: ${APP}"
 echo "  • Tray LaunchAgent ${TRAY_LABEL} (at login)"
 echo ""
 echo "Look for GB↑ in the menu bar (overflow « if crowded; ⌘-drag to reorder)."
 echo "Logs: ~/Library/Logs/grok-bot-auto-updater/"
-echo "Manual run: \"$BIN\" --verbose"
+echo "Manual run: \"${BIN}\" --verbose"

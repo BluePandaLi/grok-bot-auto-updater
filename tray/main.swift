@@ -8,7 +8,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var refreshTimer: Timer?
     private var checkTask: Process?
-    private var rootDir: URL!
     private var stateDir: URL!
     private var logPath: URL!
     private var updaterBinary: URL!
@@ -37,24 +36,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func resolvePaths() {
-        let appUrl = Bundle.main.bundleURL
-        let siblingRoot = appUrl.deletingLastPathComponent()
-        let candidate = siblingRoot.appendingPathComponent("grok-bot-updater")
-        if FileManager.default.fileExists(atPath: candidate.path) {
-            rootDir = siblingRoot
-        } else if let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
-            let cfg = support.appendingPathComponent("grok-bot-auto-updater/tray-config.json")
-            if let data = try? Data(contentsOf: cfg),
-               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let root = obj["root"] as? String {
-                rootDir = URL(fileURLWithPath: root)
-            } else {
-                rootDir = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("grok-bot-auto-updater")
-            }
+        // Prefer the CLI embedded next to the tray executable inside the .app bundle.
+        let bundle = Bundle.main.bundleURL
+        let embedded = bundle
+            .appendingPathComponent("Contents/MacOS/grok-bot-updater")
+        let sibling = bundle
+            .deletingLastPathComponent()
+            .appendingPathComponent("grok-bot-updater")
+        if FileManager.default.fileExists(atPath: embedded.path) {
+            updaterBinary = embedded
+        } else if FileManager.default.fileExists(atPath: sibling.path) {
+            // Dev layout: repo-root CLI beside a staged .app
+            updaterBinary = sibling
         } else {
-            rootDir = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("grok-bot-auto-updater")
+            updaterBinary = embedded
         }
-        updaterBinary = rootDir.appendingPathComponent("grok-bot-updater")
         stateDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
             .appendingPathComponent("grok-bot-auto-updater")
         logPath = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first!
@@ -168,7 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let log = menu.addItem(withTitle: "打开日志", action: #selector(openLog), keyEquivalent: "")
         log.target = self
 
-        let folder = menu.addItem(withTitle: "打开安装目录", action: #selector(openRoot), keyEquivalent: "")
+        let folder = menu.addItem(withTitle: "在 Finder 中显示", action: #selector(revealApp), keyEquivalent: "")
         folder.target = self
 
         menu.addItem(NSMenuItem.separator())
@@ -204,8 +200,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSWorkspace.shared.open(logPath)
     }
 
-    @objc private func openRoot() {
-        NSWorkspace.shared.open(rootDir)
+    @objc private func revealApp() {
+        let appURL = Bundle.main.bundleURL
+        NSWorkspace.shared.activateFileViewerSelecting([appURL])
     }
 
     @objc private func quitTray() {
@@ -230,7 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let task = Process()
         task.executableURL = updaterBinary
         task.arguments = arguments
-        task.currentDirectoryURL = rootDir
+        task.currentDirectoryURL = stateDir
         let out = FileHandle.nullDevice
         task.standardOutput = out
         task.standardError = out

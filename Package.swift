@@ -20,5 +20,10 @@ let package = Package(
             dependencies: ["UpdaterCore"],
             path: "Sources/grok-bot-updater"
         ),
+        .testTarget(
+            name: "UpdaterCoreTests",
+            dependencies: ["UpdaterCore"],
+            path: "Tests/UpdaterCoreTests"
+        ),
     ]
 )

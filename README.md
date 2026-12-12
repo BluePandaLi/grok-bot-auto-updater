@@ -102,6 +102,12 @@ Dev-only build (staging app in the repo, not copied to `/Applications`):
 ./tray/build_app.sh
 ```
 
+Unit tests:
+
+```bash
+swift test
+```
+
 Logs: `~/Library/Logs/grok-bot-auto-updater/updater.log`  
 State / backups / `status.json`: `~/Library/Application Support/grok-bot-auto-updater/`
 

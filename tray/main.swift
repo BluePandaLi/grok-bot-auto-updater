@@ -101,10 +101,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let result = (st["lastResult"] as? String) ?? ""
         let paused = (st["paused"] as? Bool)
             ?? FileManager.default.fileExists(atPath: stateDir.appendingPathComponent("paused").path)
+        let keepalivePaused = (st["keepalivePaused"] as? Bool)
+            ?? FileManager.default.fileExists(atPath: stateDir.appendingPathComponent("keepalive-paused").path)
         let running = (st["running"] as? Bool) ?? false
+        let botRunning = st["grokBotRunning"] as? Bool
         var tip = "Grok Bot Updater"
         if let ver = st["installedVersion"] as? String { tip += " · \(ver)" }
-        if paused { tip += " · 已暂停" }
+        if let botRunning {
+            tip += botRunning ? " · 在线" : " · 离线"
+        }
+        if keepalivePaused { tip += " · 保活关" }
+        if paused { tip += " · 更新暂停" }
         else if running || result == "checking" || result == "installing" { tip += " · 工作中" }
         else if result == "error" { tip += " · 出错" }
         else if result == "update_available" { tip += " · 有更新" }
@@ -122,19 +129,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let ver = (st["installedVersion"] as? String) ?? "?"
         let paused = (st["paused"] as? Bool)
             ?? FileManager.default.fileExists(atPath: stateDir.appendingPathComponent("paused").path)
+        let keepalivePaused = (st["keepalivePaused"] as? Bool)
+            ?? FileManager.default.fileExists(atPath: stateDir.appendingPathComponent("keepalive-paused").path)
         let running = (st["running"] as? Bool) ?? false
+        let botRunning = st["grokBotRunning"] as? Bool
         let result = (st["lastResult"] as? String) ?? ""
         let message = (st["lastMessage"] as? String) ?? ""
         let lastCheck = (st["lastCheckAt"] as? String) ?? "尚未检查"
         let busy = running || result == "checking" || result == "installing" || checkTask?.isRunning == true
 
-        let title = menu.addItem(withTitle: "Grok Bot \(ver)", action: nil, keyEquivalent: "")
+        let onlineText: String
+        if let botRunning {
+            onlineText = botRunning ? "在线" : "未运行"
+        } else {
+            onlineText = "状态未知"
+        }
+        let title = menu.addItem(
+            withTitle: "Grok Bot \(ver) · \(onlineText)",
+            action: nil,
+            keyEquivalent: ""
+        )
         title.isEnabled = false
 
-        var statusLine = "上次检查：\(shortTime(lastCheck))"
-        if !message.isEmpty { statusLine += " · \(message)" }
-        let statusItem = menu.addItem(withTitle: statusLine, action: nil, keyEquivalent: "")
-        statusItem.isEnabled = false
+        let timeItem = menu.addItem(
+            withTitle: "上次检查：\(shortTime(lastCheck))",
+            action: nil,
+            keyEquivalent: ""
+        )
+        timeItem.isEnabled = false
+
+        let resultItem = menu.addItem(
+            withTitle: checkResultLabel(result: result, message: message),
+            action: nil,
+            keyEquivalent: ""
+        )
+        resultItem.isEnabled = false
 
         if busy {
             let busyItem = menu.addItem(
@@ -161,6 +190,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(NSMenuItem.separator())
 
+        let keepTitle = keepalivePaused ? "保活：已暂停" : "保活：开启（每 60 秒）"
+        let keepItem = menu.addItem(withTitle: keepTitle, action: nil, keyEquivalent: "")
+        keepItem.isEnabled = false
+
+        let keepToggleTitle = keepalivePaused ? "恢复保活" : "暂停保活"
+        let keepToggle = menu.addItem(withTitle: keepToggleTitle, action: #selector(toggleKeepalive), keyEquivalent: "")
+        keepToggle.target = self
+
+        let ensureNow = menu.addItem(withTitle: "立即检查在线", action: #selector(ensureNow), keyEquivalent: "")
+        ensureNow.target = self
+        ensureNow.isEnabled = !busy
+
+        menu.addItem(NSMenuItem.separator())
+
         let log = menu.addItem(withTitle: "打开日志", action: #selector(openLog), keyEquivalent: "")
         log.target = self
 
@@ -183,6 +226,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return iso
     }
 
+    private func checkResultLabel(result: String, message: String) -> String {
+        let phrase: String
+        let msg = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        if msg.contains("Error Domain=") || msg.contains("NSCocoaErrorDomain")
+            || msg.contains("File exists") || msg.contains("Code=516")
+            || msg.contains("写入冲突") {
+            phrase = "写入冲突，稍后再试"
+        } else {
+            switch result {
+            case "up_to_date": phrase = "已是最新"
+            case "update_available":
+                if msg.contains("发现新版本") {
+                    let ver = msg.replacingOccurrences(of: "发现新版本 ", with: "")
+                    phrase = ver.isEmpty ? "有更新" : "有更新 \(truncateMenu(ver, 10))"
+                } else {
+                    phrase = "有更新"
+                }
+            case "updated":
+                phrase = msg.hasPrefix("已更新") ? truncateMenu(msg, 16) : "已更新"
+            case "error":
+                var t = msg
+                for p in ["失败: ", "失败：", "失败:"] where t.hasPrefix(p) {
+                    t = String(t.dropFirst(p.count))
+                }
+                if t.contains("unzip") { phrase = "缺少 unzip" }
+                else if t.contains("网络") { phrase = "网络异常" }
+                else if t.isEmpty { phrase = "失败" }
+                else { phrase = truncateMenu(t, 14) }
+            case "paused": phrase = "已暂停"
+            case "busy": phrase = "忙碌中"
+            case "checking": phrase = "检查中"
+            case "installing": phrase = "安装中"
+            default:
+                phrase = msg.isEmpty ? (result.isEmpty ? "—" : result) : truncateMenu(msg, 14)
+            }
+        }
+        return "检查结果：\(phrase)"
+    }
+
+    private func sanitizeMenuMessage(_ raw: String) -> String {
+        let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !s.isEmpty else { return s }
+        if s.contains("Error Domain=") || s.contains("写入冲突") || s.contains("File exists") {
+            return "写入冲突，稍后再试"
+        }
+        if s.localizedCaseInsensitiveContains("unzip") { return "缺少 unzip" }
+        return truncateMenu(s, 24)
+    }
+
+    private func truncateMenu(_ s: String, _ maxLen: Int) -> String {
+        guard s.count > maxLen else { return s }
+        let idx = s.index(s.startIndex, offsetBy: max(0, maxLen - 1))
+        return String(s[..<idx]) + "…"
+    }
+
     @objc private func checkNow() {
         runUpdater(arguments: ["--ignore-pause", "--verbose"], wait: false)
         refreshButton()
@@ -193,6 +291,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let value = paused ? "false" : "true"
         runUpdater(arguments: ["--set-paused", value], wait: true)
         if let menu = statusItem.menu { rebuildMenu(menu) }
+        refreshButton()
+    }
+
+    @objc private func toggleKeepalive() {
+        let paused = FileManager.default.fileExists(
+            atPath: stateDir.appendingPathComponent("keepalive-paused").path
+        )
+        // --set-keepalive true means enabled (not paused)
+        let value = paused ? "true" : "false"
+        runUpdater(arguments: ["--set-keepalive", value], wait: true)
+        if let menu = statusItem.menu { rebuildMenu(menu) }
+        refreshButton()
+    }
+
+    @objc private func ensureNow() {
+        runUpdater(arguments: ["--ensure-running", "--verbose"], wait: false)
         refreshButton()
     }
 

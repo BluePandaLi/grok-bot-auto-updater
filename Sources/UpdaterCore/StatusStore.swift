@@ -5,12 +5,20 @@ enum StatusStore {
         stateDir.appendingPathComponent(Constants.pauseName)
     }
 
+    static func keepalivePausePath(_ stateDir: URL) -> URL {
+        stateDir.appendingPathComponent(Constants.keepalivePauseName)
+    }
+
     static func statusPath(_ stateDir: URL) -> URL {
         stateDir.appendingPathComponent(Constants.statusName)
     }
 
     static func isPaused(_ stateDir: URL) -> Bool {
         FileManager.default.fileExists(atPath: pausePath(stateDir).path)
+    }
+
+    static func isKeepalivePaused(_ stateDir: URL) -> Bool {
+        FileManager.default.fileExists(atPath: keepalivePausePath(stateDir).path)
     }
 
     static func setPaused(_ stateDir: URL, paused: Bool) throws {
@@ -27,6 +35,20 @@ enum StatusStore {
         ])
     }
 
+    static func setKeepalivePaused(_ stateDir: URL, paused: Bool) throws {
+        try FileManager.default.createDirectory(at: stateDir, withIntermediateDirectories: true)
+        let p = keepalivePausePath(stateDir)
+        if paused {
+            try (nowISO() + "\n").write(to: p, atomically: true, encoding: .utf8)
+        } else if FileManager.default.fileExists(atPath: p.path) {
+            try FileManager.default.removeItem(at: p)
+        }
+        _ = try writeStatus(stateDir, patch: [
+            "keepalivePaused": paused,
+            "lastMessage": paused ? "保活已暂停" : "保活已恢复",
+        ])
+    }
+
     static func loadStatus(_ stateDir: URL) -> [String: Any] {
         let path = statusPath(stateDir)
         var data: [String: Any] = [:]
@@ -35,6 +57,7 @@ enum StatusStore {
             data = obj
         }
         data["paused"] = isPaused(stateDir)
+        data["keepalivePaused"] = isKeepalivePaused(stateDir)
         return data
     }
 
@@ -46,6 +69,7 @@ enum StatusStore {
             data[k] = v
         }
         data["paused"] = isPaused(stateDir)
+        data["keepalivePaused"] = isKeepalivePaused(stateDir)
         data["updatedAt"] = nowISO()
         if FileManager.default.fileExists(atPath: Constants.appPath.path),
            data["installedVersion"] == nil {
@@ -54,18 +78,22 @@ enum StatusStore {
             }
         }
         let json = try JSONSerialization.data(withJSONObject: data, options: [.prettyPrinted, .sortedKeys])
-        let tmp = statusPath(stateDir).appendingPathExtension("tmp")
-        try json.write(to: tmp, options: .atomic)
-        // Append trailing newline for readability.
-        if var s = String(data: json, encoding: .utf8) {
-            if !s.hasSuffix("\n") { s += "\n" }
-            try s.write(to: tmp, atomically: true, encoding: .utf8)
-        }
+        var text = String(data: json, encoding: .utf8) ?? "{}"
+        if !text.hasSuffix("\n") { text += "\n" }
         let dest = statusPath(stateDir)
+        // Unique tmp name avoids races between updater / keepalive / tray.
+        let tmp = stateDir.appendingPathComponent("status.\(UUID().uuidString).tmp")
+        try text.write(to: tmp, atomically: true, encoding: .utf8)
         if FileManager.default.fileExists(atPath: dest.path) {
             try FileManager.default.removeItem(at: dest)
         }
-        try FileManager.default.moveItem(at: tmp, to: dest)
+        do {
+            try FileManager.default.moveItem(at: tmp, to: dest)
+        } catch {
+            // Last-writer-wins if another process replaced dest mid-move.
+            try? FileManager.default.removeItem(at: dest)
+            try FileManager.default.moveItem(at: tmp, to: dest)
+        }
         return data
     }
 

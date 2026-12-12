@@ -5,7 +5,10 @@ backups/
 .last*
 tray/assets/
 tray/.generate_icon
-grok-bot-updater
+/grok-bot-updater
 Grok Bot Updater.app/
+.verify-shots/
 verify-shots/
 *.tgz
+.build/
+.swiftpm/

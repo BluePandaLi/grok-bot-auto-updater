@@ -10,9 +10,34 @@ struct UpdateInfo {
 }
 
 enum FeedClient {
+    static func feedURL(for currentVersion: String) -> URL? {
+        URL(string: String(format: Constants.feedTemplate, currentVersion))
+    }
+
+    static func parseFeedPayload(_ data: Data, httpStatus: Int) throws -> UpdateInfo? {
+        if httpStatus == 204 || data.isEmpty {
+            return nil
+        }
+        if httpStatus == 404 {
+            return nil
+        }
+        guard (200..<300).contains(httpStatus) else {
+            throw UpdaterError.message("Feed HTTP \(httpStatus)")
+        }
+        guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw UpdaterError.message("Feed response was not a JSON object")
+        }
+        guard let name = obj["name"] as? String,
+              let downloadURL = obj["url"] as? String,
+              !name.isEmpty,
+              !downloadURL.isEmpty else {
+            return nil
+        }
+        return UpdateInfo(name: name, url: downloadURL)
+    }
+
     static func fetchUpdateInfo(currentVersion: String) throws -> UpdateInfo? {
-        let urlString = String(format: Constants.feedTemplate, currentVersion)
-        guard let url = URL(string: urlString) else {
+        guard let url = feedURL(for: currentVersion) else {
             throw UpdaterError.message("Invalid feed URL")
         }
         UpdaterLog.info("Checking update feed for \(currentVersion)")
@@ -22,30 +47,15 @@ enum FeedClient {
 
         let (data, response) = try syncData(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 200
-        if status == 204 || data.isEmpty {
+        let info = try parseFeedPayload(data, httpStatus: status)
+        if let info {
+            UpdaterLog.info("Feed offers \(info.name)")
+        } else if status == 204 || status == 404 || data.isEmpty {
             UpdaterLog.info("No update available (empty feed)")
-            return nil
+        } else {
+            UpdaterLog.warning("Unexpected feed payload")
         }
-        if status == 404 {
-            UpdaterLog.info("No update available (HTTP 404)")
-            return nil
-        }
-        guard (200..<300).contains(status) else {
-            throw UpdaterError.message("Feed HTTP \(status)")
-        }
-        guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw UpdaterError.message("Feed response was not a JSON object")
-        }
-        guard let name = obj["name"] as? String,
-              let downloadURL = obj["url"] as? String,
-              !name.isEmpty,
-              !downloadURL.isEmpty else {
-            let keys = obj.keys.sorted().joined(separator: ", ")
-            UpdaterLog.warning("Unexpected feed payload keys: \(keys)")
-            return nil
-        }
-        UpdaterLog.info("Feed offers \(name)")
-        return UpdateInfo(name: name, url: downloadURL)
+        return info
     }
 
     static func downloadFile(urlString: String, dest: URL) throws {

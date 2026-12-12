@@ -103,17 +103,21 @@ enum Installer {
         do {
             ver = try readAppVersion()
         } catch {
+            let short = Messages.friendlyError(error)
             return try StatusStore.writeStatus(stateDir, patch: [
                 "installedVersion": NSNull(),
-                "lastError": "\(error)",
                 "lastResult": "error",
-                "lastMessage": "无法读取 Grok Bot 版本: \(error)",
+                "lastMessage": short == "失败" ? "无法读版本" : short,
+                "lastError": short,
             ])
         }
         let desk = AppOps.readDesktopStatus()
+        let botRunning = (try? AppOps.appRunning()) ?? false
         var patch: [String: Any] = [
             "installedVersion": ver,
             "running": false,
+            "grokBotRunning": botRunning,
+            "keepalivePaused": StatusStore.isKeepalivePaused(stateDir),
         ]
         if let signedIn = desk["signedIn"] {
             patch["signedIn"] = signedIn

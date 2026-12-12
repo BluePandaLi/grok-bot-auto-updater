@@ -5,7 +5,8 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 OUT="$ROOT/grok-bot-updater"
 
 echo "Compiling Swift updater CLI…"
-# shellcheck disable=SC2086
-/usr/bin/swiftc -O -o "$OUT" "$ROOT"/Sources/*.swift
+swift build -c release --product grok-bot-updater --package-path "$ROOT"
+BIN="$(swift build -c release --show-bin-path --package-path "$ROOT")/grok-bot-updater"
+cp "$BIN" "$OUT"
 chmod +x "$OUT"
 echo "Built: $OUT"

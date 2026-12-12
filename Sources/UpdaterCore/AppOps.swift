@@ -131,6 +131,44 @@ enum AppOps {
         try runCommand(["open", "-a", Constants.appPath.path])
     }
 
+    /// Hard-stop for unresponsive processes (SIGTERM then SIGKILL).
+    static func forceQuitApp(timeoutSec: TimeInterval = 20) throws {
+        if try !appRunning() {
+            return
+        }
+        UpdaterLog.warning("Force-quitting Grok Bot")
+        _ = try runCommand(
+            [
+                "pkill",
+                "-TERM",
+                "-f",
+                "/Applications/Grok Bot.app/Contents/MacOS/Grok Bot",
+            ],
+            check: false
+        )
+        let deadline = Date().addingTimeInterval(timeoutSec)
+        while Date() < deadline {
+            if try !appRunning() {
+                UpdaterLog.info("Grok Bot terminated")
+                return
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        _ = try runCommand(
+            [
+                "pkill",
+                "-KILL",
+                "-f",
+                "/Applications/Grok Bot.app/Contents/MacOS/Grok Bot",
+            ],
+            check: false
+        )
+        Thread.sleep(forTimeInterval: 1)
+        if try appRunning() {
+            throw UpdaterError.message("Could not force-quit Grok Bot")
+        }
+    }
+
     static func readDesktopStatus() -> [String: Any] {
         let path = Constants.desktopStatusPath
         guard FileManager.default.fileExists(atPath: path.path),

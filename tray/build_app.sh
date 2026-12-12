@@ -26,6 +26,12 @@ chmod +x "$MACOS/grok-bot-keeper"
 cp "$TRAY/Info.plist" "$APP/Contents/Info.plist"
 cp "$TRAY/assets/AppIcon.icns" "$RES/AppIcon.icns"
 cp "$TRAY/assets/MenuBarIcon.png" "$RES/MenuBarIcon.png"
+echo "Copying menu localizations…"
+for lproj in "$TRAY"/l10n/*.lproj; do
+  dest="$RES/$(basename "$lproj")"
+  mkdir -p "$dest"
+  cp "$lproj/Localizable.strings" "$dest/Localizable.strings"
+done
 echo -n "APPL????" > "$APP/Contents/PkgInfo"
 
 echo "Ad-hoc codesign…"

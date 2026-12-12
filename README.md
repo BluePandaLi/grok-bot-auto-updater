@@ -44,6 +44,8 @@ After install you can open it from Launchpad / Applications like any other app.
 
 ### Menu bar controls
 
+The menu follows the language in System Settings. If that language isn’t included, it stays in English. To override just this app: System Settings → General → Language & Region → the app list at the bottom.
+
 | Item | What it does |
 |------|----------------|
 | Grok Bot *version* · online / not running | Installed version + whether the process is up |
@@ -195,6 +197,8 @@ cd ~/grok-bot-keeper   # 或你克隆仓库的路径
 装好后可从启动台 / 应用程序里打开，和其他软件一样。
 
 ### 菜单栏操作
+
+菜单语言跟随系统设置。没有收录的语言会显示英文。若只改这个 App：系统设置 → 通用 → 语言与地区，在下方的应用程序列表里指定。
 
 | 菜单项 | 作用 |
 |------|------|

@@ -11,17 +11,18 @@ It can also **keep Grok Bot online**: if the app crashes or stops updating its s
 ## Features
 
 - Installs like a normal Mac app to **`/Applications/Grok Bot Updater.app`**
-- **Menu bar icon** titled **GB↑** (teal circle + up arrow) — see version, last check, pause/resume, check now, open logs. If the menu bar is crowded, macOS may tuck it under the overflow chevron (`«`); hold ⌘ and drag icons to reorder.
+- **Menu bar icon** titled **GB↑** — version, online status, last update check, pause/resume, check now, open logs. If the menu bar is crowded, macOS may tuck it under the overflow chevron (`«`); hold ⌘ and drag icons to reorder
 - **Update LaunchAgent** every **30 minutes** (+ at login)
 - **Keepalive LaunchAgent** every **60 seconds** — relaunch after crash or unresponsive status
 - Shared **file lock** so tray, updater, and keepalive never fight an install
 - Separate **pause** flags for auto-update vs keepalive
 - Signature + Gatekeeper checks before replace; rollback on failure
+- Written in **Swift** (CLI + menu bar); no Python required
 
 ## Requirements
 
 - macOS Apple Silicon (`darwin-arm64`)
-- Command Line Tools (`swiftc`, `iconutil`)
+- Command Line Tools (`swiftc`, `iconutil`, Swift Package Manager)
 - User logged in (FileVault unlock completed)
 - Write access to `/Applications`
 
@@ -47,18 +48,18 @@ After install you can open it from Launchpad / Applications like any other app.
 
 | Item | What it does |
 |------|----------------|
-| Grok Bot *version* | Current installed version |
-| 状态：在线 / 未运行 | Whether Grok Bot process is up |
-| 上次检查 / last check | Time + result (最新 / 有更新 / 失败 / 安装中) |
-| 自动检查 | Shows whether the 30‑minute update job is active or paused |
-| 立即检查更新 | Runs the updater now (ignores update-pause for this one run) |
-| 暂停/恢复自动更新 | Pause flag for version updates only |
-| 保活 | Shows whether keepalive is active |
-| 暂停/恢复保活 | Pause flag for crash/unresponsive relaunch |
-| 立即检查在线 | Runs `--ensure-running` once now |
-| 打开日志 | Opens `updater.log` |
-| 在 Finder 中显示 | Reveals `/Applications/Grok Bot Updater.app` |
-| 退出菜单栏 | Quits the tray icon until next login (scheduled jobs keep running) |
+| Grok Bot *version* · online / not running | Installed version + whether the process is up |
+| Last check | Time of the last **update** check |
+| Check result | Short result (up to date / update available / failed / …) |
+| Auto-check | Whether the 30-minute update job is active or paused |
+| Check for updates now | Runs the updater once (ignores update-pause for this run) |
+| Pause / resume auto-update | Pause flag for version updates only |
+| Keepalive | Whether keepalive is on (every 60 seconds) |
+| Pause / resume keepalive | Pause flag for crash / unresponsive relaunch |
+| Check online now | Runs `--ensure-running` once |
+| Open log | Opens `updater.log` |
+| Reveal in Finder | Reveals `/Applications/Grok Bot Updater.app` |
+| Quit menu bar | Quits the tray icon until next login (scheduled jobs keep running) |
 
 ### Keepalive behavior
 
@@ -70,7 +71,7 @@ Every 60 seconds, `--ensure-running` checks:
 4. Skips while an update/install holds the shared lock, or when keepalive is paused
 5. **90s cooldown** between automatic relaunches (crash-loop guard)
 
-Note: with keepalive on, intentionally quitting Grok Bot will also get it relaunched within about a minute. Use **暂停保活** if you want it to stay quit.
+Note: with keepalive on, intentionally quitting Grok Bot will also get it relaunched within about a minute. Use **Pause keepalive** if you want it to stay quit.
 
 ### Manual CLI
 
@@ -117,7 +118,11 @@ State / backups / `status.json`: `~/Library/Application Support/grok-bot-auto-up
 ./uninstall.sh
 ```
 
-Removes LaunchAgents and deletes `/Applications/Grok Bot Updater.app`.
+Removes LaunchAgents and deletes `/Applications/Grok Bot Updater.app`.  
+State and logs are left in place; delete manually for a full cleanup:
+
+- `~/Library/Application Support/grok-bot-auto-updater`
+- `~/Library/Logs/grok-bot-auto-updater`
 
 ## How it works
 
@@ -145,15 +150,156 @@ The tray only **orchestrates** the embedded Swift CLI; it does not download or r
 
 MIT — see [LICENSE](LICENSE). Copyright (c) 2026 Xin Li.
 
-## 中文说明
+---
 
-这是给 Mac 上 **Grok Bot** 桌面客户端用的非官方自动更新工具，并带有**菜单栏托盘**：
+# Grok Bot 自动更新工具（中文）
 
-- 安装后会出现在 **`/Applications/Grok Bot Updater.app`**
-- 每 30 分钟检查官方更新；每 **60 秒**保活（崩溃或长时间无响应则重新拉起）
-- 「暂停自动更新」和「暂停保活」分开控制
-- 想手动退出 Grok Bot 并保持关闭时，请先点「暂停保活」
+面向 Mac 上 **Grok Bot** 桌面客户端的非官方后台更新工具，带有普通人也能用的**菜单栏托盘**。
 
-安装：`./install.sh`  
-卸载：`./uninstall.sh`  
-日志：`~/Library/Logs/grok-bot-auto-updater/updater.log`
+它会监视 Cursor / Grok Bot 官方更新源；发现新版本后下载 zip，校验 Developer ID 签名（Team ID `DCNK4UB866`，bundle id `com.anysphere.sand`），备份当前应用，替换 `/Applications/Grok Bot.app`，再重新启动。
+
+同时支持**保活**：若 Grok Bot 崩溃退出，或长时间无响应，会自动重新拉起。
+
+> 与 Anysphere / Cursor / xAI 无关。使用风险自负。
+
+## 功能
+
+- 像普通 Mac 软件一样安装到 **`/Applications/Grok Bot Updater.app`**
+- 菜单栏图标标题 **GB↑**：版本、在线状态、上次更新检查、暂停/恢复、立即检查、打开日志。图标过多时可能收进 `«`；按住 ⌘ 可拖动排序
+- **更新 LaunchAgent**：每 **30 分钟**检查一次（登录时也会跑）
+- **保活 LaunchAgent**：每 **60 秒**检查一次——崩溃或无响应时重新拉起
+- 托盘、更新任务、保活共用**文件锁**，不会同时安装
+- **自动更新**与**保活**可分别暂停
+- 替换前做签名与 Gatekeeper 校验；失败则回滚
+- 全套 **Swift** 实现（CLI + 菜单栏），不再依赖 Python
+
+## 环境要求
+
+- macOS Apple Silicon（`darwin-arm64`）
+- Command Line Tools（`swiftc`、`iconutil`、Swift Package Manager）
+- 用户已登录（FileVault 解锁完成）
+- 对 `/Applications` 有写权限
+
+## 安装
+
+```bash
+cd ~/grok-bot-auto-updater   # 或你克隆仓库的路径
+./install.sh
+```
+
+安装脚本会：
+
+1. 编译 `Grok Bot Updater.app`（菜单栏 + 内嵌 `grok-bot-updater` CLI）
+2. 安装到 **`/Applications/Grok Bot Updater.app`**
+3. 安装 LaunchAgent `com.xinli.grok-bot-auto-updater`（每 30 分钟更新检查）
+4. 安装 LaunchAgent `com.xinli.grok-bot-auto-updater-keepalive`（每 60 秒保活）
+5. 安装 LaunchAgent `com.xinli.grok-bot-auto-updater-tray`（登录时打开菜单栏）
+6. 立即打开应用
+
+装好后可从启动台 / 应用程序里打开，和其他软件一样。
+
+### 菜单栏操作
+
+| 菜单项 | 作用 |
+|------|------|
+| Grok Bot *版本* · 在线 / 未运行 | 已安装版本 + 进程是否在跑 |
+| 上次检查 | 最近一次**更新检查**的时间 |
+| 检查结果 | 简短结果（已是最新 / 有更新 / 失败 / …） |
+| 自动检查 | 30 分钟更新任务是否开启或已暂停 |
+| 立即检查更新 | 立刻跑一次更新（本次忽略「暂停自动更新」） |
+| 暂停 / 恢复自动更新 | 只影响版本更新 |
+| 保活 | 保活是否开启（每 60 秒） |
+| 暂停 / 恢复保活 | 只影响崩溃 / 无响应时的拉起 |
+| 立即检查在线 | 立刻跑一次 `--ensure-running` |
+| 打开日志 | 打开 `updater.log` |
+| 在 Finder 中显示 | 显示 `/Applications/Grok Bot Updater.app` |
+| 退出菜单栏 | 关掉托盘图标直到下次登录（定时任务仍继续） |
+
+### 保活行为
+
+每 60 秒执行 `--ensure-running`，逻辑如下：
+
+1. **进程不在**（崩溃 / 退出）→ 启动 Grok Bot
+2. **无响应**——进程还在，但 `desktop-status.json` **超过 10 分钟**未更新 → 强制退出再拉起
+3. **PID 不一致**（状态文件与真实进程对不上）→ 重启
+4. 更新/安装占用共享锁，或保活已暂停时 → 跳过
+5. 两次自动拉起之间有 **90 秒冷却**（防崩溃循环）
+
+注意：保活开启时，你手动退出 Grok Bot，大约一分钟内也会被拉回来。若要保持关闭，请先点**暂停保活**。
+
+### 命令行
+
+更新程序在 app 包内：
+
+```bash
+BIN="/Applications/Grok Bot Updater.app/Contents/MacOS/grok-bot-updater"
+
+"$BIN" --check-only
+"$BIN" --verbose
+"$BIN" --status
+"$BIN" --ensure-running
+"$BIN" --set-paused true
+"$BIN" --set-paused false
+"$BIN" --set-keepalive true    # 开启保活
+"$BIN" --set-keepalive false   # 暂停保活
+"$BIN" --unresponsive-sec 600  # 配合 --ensure-running
+```
+
+重新编译并安装：
+
+```bash
+./install.sh
+```
+
+仅开发编译（产物留在仓库目录，不拷到 `/Applications`）：
+
+```bash
+./tray/build_app.sh
+```
+
+单元测试：
+
+```bash
+swift test
+```
+
+日志：`~/Library/Logs/grok-bot-auto-updater/updater.log`  
+状态 / 备份 / `status.json`：`~/Library/Application Support/grok-bot-auto-updater/`
+
+## 卸载
+
+```bash
+./uninstall.sh
+```
+
+会移除 LaunchAgent，并删除 `/Applications/Grok Bot Updater.app`。  
+状态与日志不会自动删除；彻底清理请手动删：
+
+- `~/Library/Application Support/grok-bot-auto-updater`
+- `~/Library/Logs/grok-bot-auto-updater`
+
+## 工作原理
+
+1. 读取 `/Applications/Grok Bot.app` 的 `CFBundleShortVersionString`
+2. 请求 `GET https://api2.cursor.sh/updates/api/update/darwin-arm64/sand/{version}/stable`
+3. 若 `name` 更新，则下载官方 zip（`url`）
+4. 解压后执行 `codesign --verify --deep --strict`，校验 Team ID 与 bundle id，再跑 `spctl --assess`
+5. 备份当前应用（最多保留 3 份）
+6. 退出 Grok Bot（先 AppleScript，必要时 SIGTERM）
+7. 替换应用、清除隔离属性，用 `open -a` 启动
+8. 确认 `desktop-status.json` 的 `appVersion`（并尽量要求 `signedIn: true`）；失败则回滚并重启
+
+托盘只**调度**内嵌 Swift CLI，本身不负责下载或替换 Grok Bot。
+
+## 风险与限制
+
+- **短暂断连**：更新或保活重启时，已连接的电脑 / bot 会短时间掉线
+- **主动退出**：保活开启时会再次拉起，除非先暂停保活
+- **FileVault**：整机重启后，需解锁用户会话，LaunchAgent 才会运行
+- **非官方**：若官方更改 feed、zip 结构或签名，更新会中止并保留/恢复旧版
+- 当前只接了 **arm64** stable 源
+- 本工具为本地 **ad-hoc 签名**；首次打开时 Gatekeeper 可能提示允许
+
+## 许可证
+
+MIT — 见 [LICENSE](LICENSE)。Copyright (c) 2026 Xin Li.

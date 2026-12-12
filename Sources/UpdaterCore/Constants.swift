@@ -13,7 +13,7 @@ enum Constants {
     static let defaultLogDir = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Logs/grok-bot-keeper")
     static let userAgent =
-        "grok-bot-keeper/1.4 (+https://github.com/BluePandaLi/grok-bot-auto-updater)"
+        "grok-bot-keeper/1.4 (+https://github.com/BluePandaLi/grok-bot-keeper)"
     static let lockName = "keeper.lock"
     static let pauseName = "paused"
     static let keepalivePauseName = "keepalive-paused"

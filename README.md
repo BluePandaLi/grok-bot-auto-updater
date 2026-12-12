@@ -27,7 +27,7 @@ Keep **Grok Bot** online on macOS — and keep it up to date. Menu bar companion
 ## Install
 
 ```bash
-cd ~/grok-bot-auto-updater   # or wherever you cloned the repo
+cd ~/grok-bot-keeper   # or wherever you cloned the repo
 ./install.sh
 ```
 
@@ -179,7 +179,7 @@ MIT — see [LICENSE](LICENSE). Copyright (c) 2026 Xin Li.
 ## 安装
 
 ```bash
-cd ~/grok-bot-auto-updater   # 或你克隆仓库的路径
+cd ~/grok-bot-keeper   # 或你克隆仓库的路径
 ./install.sh
 ```
 

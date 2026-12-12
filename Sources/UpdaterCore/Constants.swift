@@ -20,7 +20,7 @@ enum Constants {
     static let statusName = "status.json"
     /// How often LaunchAgent runs `--ensure-running`.
     static let keepaliveIntervalSec = 60
-    /// Treat desktop-status.json as stale / unresponsive after this age.
+    /// Kept so older `--unresponsive-sec` invocations still parse. Not used to relaunch.
     static let defaultUnresponsiveSec: TimeInterval = 600
     /// Minimum gap between automatic relaunches (crash-loop guard).
     static let relaunchCooldownSec: TimeInterval = 90

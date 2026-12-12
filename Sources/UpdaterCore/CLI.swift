@@ -36,12 +36,12 @@ public enum UpdaterCLI {
           --check-only          Only query the feed; do not install
           --force-install       Install from feed even if version compare is inconclusive
           --status              Print tray status.json and exit
-          --ensure-running      Keepalive: relaunch if crashed or unresponsive
+          --ensure-running      Keepalive: relaunch if the process is gone or its pid does not match
           --set-paused true|false
                                 Pause or resume automatic updates
           --set-keepalive true|false
                                 Enable or pause keepalive (true = enabled)
-          --unresponsive-sec N  Status-file stale threshold seconds (default 600)
+          --unresponsive-sec N  Accepted for compatibility; no longer restarts a live app
           --ignore-pause        Run even when paused (used by tray 'Check Now')
           --state-dir PATH      Override state directory
           --log-dir PATH        Override log directory

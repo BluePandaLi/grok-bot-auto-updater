@@ -7,18 +7,13 @@ enum KeepaliveAction: Equatable {
 
 enum Watchdog {
     /// Pure decision used by keepalive (unit-tested).
-    static func decideAction(running: Bool, stale: Bool, pidMismatch: Bool) -> KeepaliveAction {
-        if running, !stale, !pidMismatch {
-            return .healthy
-        }
+    ///
+    /// `desktop-status.json` is written when Grok Bot launches, not on a heartbeat.
+    /// An old mtime on a live, matching pid is an idle app, not a hang.
+    static func decideAction(running: Bool, pidMismatch: Bool) -> KeepaliveAction {
         if !running { return .relaunch(reason: "not_running") }
         if pidMismatch { return .relaunch(reason: "pid_mismatch") }
-        return .relaunch(reason: "unresponsive")
-    }
-
-    static func isModificationStale(mtime: Date?, now: Date = Date(), olderThan sec: TimeInterval) -> Bool {
-        guard let mtime else { return false }
-        return now.timeIntervalSince(mtime) > sec
+        return .healthy
     }
 
     static func pidExists(_ pid: Int32) -> Bool {
@@ -91,12 +86,12 @@ enum Watchdog {
         }
 
         let running = try AppOps.appRunning()
-        let stale = isDesktopStatusStale(olderThan: unresponsiveSec)
         let pidMismatch = hasPidMismatch()
+        _ = unresponsiveSec
 
-        switch decideAction(running: running, stale: stale, pidMismatch: pidMismatch) {
+        switch decideAction(running: running, pidMismatch: pidMismatch) {
         case .healthy:
-            UpdaterLog.debug("Keepalive: Grok Bot is running and responsive")
+            UpdaterLog.debug("Keepalive: Grok Bot is running")
             try StatusStore.writeStatus(stateDir, patch: [
                 "lastKeepaliveAt": nowISO(),
                 "lastKeepaliveResult": "ok",
@@ -132,9 +127,7 @@ enum Watchdog {
             case "pid_mismatch":
                 UpdaterLog.warning("Keepalive: desktop-status pid mismatch; restarting")
             default:
-                UpdaterLog.warning(
-                    "Keepalive: desktop-status stale (>\(Int(unresponsiveSec))s); restarting"
-                )
+                UpdaterLog.warning("Keepalive: restarting (\(reason))")
             }
             return try performRelaunch(reason: reason, running: running, stateDir: stateDir)
         }
@@ -170,16 +163,6 @@ enum Watchdog {
             "running": nowRunning,
             "message": msg,
         ]
-    }
-
-    private static func isDesktopStatusStale(olderThan sec: TimeInterval) -> Bool {
-        let path = Constants.desktopStatusPath
-        guard FileManager.default.fileExists(atPath: path.path),
-              let attrs = try? FileManager.default.attributesOfItem(atPath: path.path),
-              let mtime = attrs[.modificationDate] as? Date else {
-            return false
-        }
-        return isModificationStale(mtime: mtime, olderThan: sec)
     }
 
     private static func hasPidMismatch() -> Bool {

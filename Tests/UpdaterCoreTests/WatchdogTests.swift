@@ -4,40 +4,29 @@ import XCTest
 final class WatchdogTests: XCTestCase {
     func testDecideActionHealthy() {
         XCTAssertEqual(
-            Watchdog.decideAction(running: true, stale: false, pidMismatch: false),
+            Watchdog.decideAction(running: true, pidMismatch: false),
             .healthy
         )
     }
 
     func testDecideActionNotRunning() {
         XCTAssertEqual(
-            Watchdog.decideAction(running: false, stale: false, pidMismatch: false),
+            Watchdog.decideAction(running: false, pidMismatch: false),
             .relaunch(reason: "not_running")
         )
     }
 
-    func testDecideActionUnresponsive() {
+    func testDecideActionIdleProcessStaysUp() {
         XCTAssertEqual(
-            Watchdog.decideAction(running: true, stale: true, pidMismatch: false),
-            .relaunch(reason: "unresponsive")
+            Watchdog.decideAction(running: true, pidMismatch: false),
+            .healthy
         )
     }
 
     func testDecideActionPidMismatch() {
         XCTAssertEqual(
-            Watchdog.decideAction(running: true, stale: false, pidMismatch: true),
+            Watchdog.decideAction(running: true, pidMismatch: true),
             .relaunch(reason: "pid_mismatch")
-        )
-    }
-
-    func testModificationStale() {
-        let now = Date()
-        XCTAssertFalse(Watchdog.isModificationStale(mtime: nil, now: now, olderThan: 600))
-        XCTAssertFalse(
-            Watchdog.isModificationStale(mtime: now.addingTimeInterval(-100), now: now, olderThan: 600)
-        )
-        XCTAssertTrue(
-            Watchdog.isModificationStale(mtime: now.addingTimeInterval(-700), now: now, olderThan: 600)
         )
     }
 

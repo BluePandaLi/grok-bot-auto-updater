@@ -2,7 +2,7 @@
 
 Keep **Grok Bot** online on macOS — and keep it up to date. Menu bar companion ordinary people can use.
 
-**Keepalive** relaunches Grok Bot if it crashes or stops responding. **Auto-update** watches the official Cursor/Grok Bot feed, downloads the zip when a newer version is published, verifies the Developer ID signature (Team ID `DCNK4UB866`, bundle id `com.anysphere.sand`), backs up the current app, replaces `/Applications/Grok Bot.app`, and relaunches it.
+**Keepalive** relaunches Grok Bot if it crashes or its recorded pid no longer matches the live process. **Auto-update** watches the official Cursor/Grok Bot feed, downloads the zip when a newer version is published, verifies the Developer ID signature (Team ID `DCNK4UB866`, bundle id `com.anysphere.sand`), backs up the current app, replaces `/Applications/Grok Bot.app`, and relaunches it.
 
 > Not affiliated with Anysphere / Cursor / xAI. Use at your own risk.
 
@@ -11,7 +11,7 @@ Keep **Grok Bot** online on macOS — and keep it up to date. Menu bar companion
 - Installs like a normal Mac app to **`/Applications/Grok Bot Keeper.app`**
 - **Menu bar icon** titled **GK↑** — version, online status, last update check, pause/resume, check now, open logs. If the menu bar is crowded, macOS may tuck it under the overflow chevron (`«`); hold ⌘ and drag icons to reorder
 - **Update LaunchAgent** every **30 minutes** (+ at login)
-- **Keepalive LaunchAgent** every **60 seconds** — relaunch after crash or unresponsive status
+- **Keepalive LaunchAgent** every **60 seconds** — relaunch after crash or a pid that no longer matches
 - Shared **file lock** so tray, updater, and keepalive never fight an install
 - Separate **pause** flags for auto-update vs keepalive
 - Signature + Gatekeeper checks before replace; rollback on failure
@@ -55,7 +55,7 @@ The menu follows the language in System Settings. If that language isn’t inclu
 | Check for updates now | Runs the updater once (ignores update-pause for this run) |
 | Pause / resume auto-update | Pause flag for version updates only |
 | Keepalive | Whether keepalive is on (every 60 seconds) |
-| Pause / resume keepalive | Pause flag for crash / unresponsive relaunch |
+| Pause / resume keepalive | Pause flag for crash relaunch |
 | Check online now | Runs `--ensure-running` once |
 | Open log | Opens `keeper.log` |
 | Reveal in Finder | Reveals `/Applications/Grok Bot Keeper.app` |
@@ -66,8 +66,8 @@ The menu follows the language in System Settings. If that language isn’t inclu
 Every 60 seconds, `--ensure-running` checks:
 
 1. **Process gone** (crash / quit) → launch Grok Bot
-2. **Unresponsive** — `desktop-status.json` not modified for **10 minutes** while the process is still up → force-quit and relaunch
-3. **PID mismatch** in status vs live process → restart
+2. **PID mismatch** in status vs live process → restart
+3. A running process is left alone. `desktop-status.json` is written at launch, not as a heartbeat, so an old file does not mean the app is hung
 4. Skips while an update/install holds the shared lock, or when keepalive is paused
 5. **90s cooldown** between automatic relaunches (crash-loop guard)
 
@@ -88,7 +88,7 @@ BIN="/Applications/Grok Bot Keeper.app/Contents/MacOS/grok-bot-keeper"
 "$BIN" --set-paused false
 "$BIN" --set-keepalive true    # enable keepalive
 "$BIN" --set-keepalive false   # pause keepalive
-"$BIN" --unresponsive-sec 600  # with --ensure-running
+"$BIN" --ensure-running         # relaunch only if the process is gone
 ```
 
 Rebuild + reinstall:
@@ -156,7 +156,7 @@ MIT — see [LICENSE](LICENSE). Copyright (c) 2026 Xin Li.
 
 让 Mac 上的 **Grok Bot** 保持在线，并自动更新。带有普通人也能用的**菜单栏托盘**。
 
-**保活**：崩溃或长时间无响应时自动重新拉起。**自动更新**：监视 Cursor / Grok Bot 官方更新源；发现新版本后下载 zip，校验 Developer ID 签名（Team ID `DCNK4UB866`，bundle id `com.anysphere.sand`），备份当前应用，替换 `/Applications/Grok Bot.app`，再重新启动。
+**保活**：崩溃或状态文件里的 PID 已经对不上时自动重新拉起。**自动更新**：监视 Cursor / Grok Bot 官方更新源；发现新版本后下载 zip，校验 Developer ID 签名（Team ID `DCNK4UB866`，bundle id `com.anysphere.sand`），备份当前应用，替换 `/Applications/Grok Bot.app`，再重新启动。
 
 > 与 Anysphere / Cursor / xAI 无关。使用风险自负。
 
@@ -165,7 +165,7 @@ MIT — see [LICENSE](LICENSE). Copyright (c) 2026 Xin Li.
 - 像普通 Mac 软件一样安装到 **`/Applications/Grok Bot Keeper.app`**
 - 菜单栏图标标题 **GK↑**：版本、在线状态、上次更新检查、暂停/恢复、立即检查、打开日志。图标过多时可能收进 `«`；按住 ⌘ 可拖动排序
 - **更新 LaunchAgent**：每 **30 分钟**检查一次（登录时也会跑）
-- **保活 LaunchAgent**：每 **60 秒**检查一次——崩溃或无响应时重新拉起
+- **保活 LaunchAgent**：每 **60 秒**检查一次——崩溃或 PID 对不上时重新拉起
 - 托盘、更新任务、保活共用**文件锁**，不会同时安装
 - **自动更新**与**保活**可分别暂停
 - 替换前做签名与 Gatekeeper 校验；失败则回滚
@@ -209,7 +209,7 @@ cd ~/grok-bot-keeper   # 或你克隆仓库的路径
 | 立即检查更新 | 立刻跑一次更新（本次忽略「暂停自动更新」） |
 | 暂停 / 恢复自动更新 | 只影响版本更新 |
 | 保活 | 保活是否开启（每 60 秒） |
-| 暂停 / 恢复保活 | 只影响崩溃 / 无响应时的拉起 |
+| 暂停 / 恢复保活 | 只影响崩溃后的拉起 |
 | 立即检查在线 | 立刻跑一次 `--ensure-running` |
 | 打开日志 | 打开 `keeper.log` |
 | 在 Finder 中显示 | 显示 `/Applications/Grok Bot Keeper.app` |
@@ -220,8 +220,8 @@ cd ~/grok-bot-keeper   # 或你克隆仓库的路径
 每 60 秒执行 `--ensure-running`，逻辑如下：
 
 1. **进程不在**（崩溃 / 退出）→ 启动 Grok Bot
-2. **无响应**——进程还在，但 `desktop-status.json` **超过 10 分钟**未更新 → 强制退出再拉起
-3. **PID 不一致**（状态文件与真实进程对不上）→ 重启
+2. **PID 不一致**（状态文件与真实进程对不上）→ 重启
+3. 进程还在就不动。`desktop-status.json` 只在启动时写入，不是心跳，文件变旧不代表应用卡死
 4. 更新/安装占用共享锁，或保活已暂停时 → 跳过
 5. 两次自动拉起之间有 **90 秒冷却**（防崩溃循环）
 
@@ -242,7 +242,7 @@ BIN="/Applications/Grok Bot Keeper.app/Contents/MacOS/grok-bot-keeper"
 "$BIN" --set-paused false
 "$BIN" --set-keepalive true    # 开启保活
 "$BIN" --set-keepalive false   # 暂停保活
-"$BIN" --unresponsive-sec 600  # 配合 --ensure-running
+"$BIN" --ensure-running         # 仅在进程不在时拉起
 ```
 
 重新编译并安装：

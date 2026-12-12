@@ -6,9 +6,12 @@ TRAY="$ROOT/tray"
 APP="$ROOT/Grok Bot Updater.app"
 MACOS="$APP/Contents/MacOS"
 RES="$APP/Contents/Resources"
+ICON_BIN="$TRAY/.generate_icon"
 
 echo "Generating icons…"
-/usr/bin/python3 "$TRAY/generate_icon.py"
+/usr/bin/swiftc -O -framework AppKit -o "$ICON_BIN" "$TRAY/generate_icon.swift"
+"$ICON_BIN"
+rm -f "$ICON_BIN"
 
 echo "Compiling Swift menu bar app…"
 rm -rf "$APP"

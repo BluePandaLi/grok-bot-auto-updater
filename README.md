@@ -9,7 +9,7 @@ It watches the official Cursor/Grok Bot update feed, downloads the zip when a ne
 ## Features
 
 - **Menu bar icon** titled **GB↑** (teal circle + up arrow) — see version, last check, pause/resume, check now, open logs. If the menu bar is crowded, macOS may tuck it under the overflow chevron (`«`); hold ⌘ and drag icons to reorder.
-- **LaunchAgent** every **30 minutes** (+ at login) runs the same Python updater
+- **LaunchAgent** every **30 minutes** (+ at login) runs the Swift updater CLI
 - Shared **file lock** so tray and LaunchAgent never install at the same time
 - **Pause flag** honored by both the tray and the scheduled job
 - Signature + Gatekeeper checks before replace; rollback on failure
@@ -17,8 +17,7 @@ It watches the official Cursor/Grok Bot update feed, downloads the zip when a ne
 ## Requirements
 
 - macOS Apple Silicon (`darwin-arm64`)
-- Python 3.9+ (system Python is fine)
-- Command Line Tools (`swiftc`, `iconutil`) to build the tray app once at install
+- Command Line Tools (`swiftc`, `iconutil`)
 - User logged in (FileVault unlock completed)
 - Write access to `/Applications`
 
@@ -31,10 +30,11 @@ cd ~/grok-bot-auto-updater
 
 This will:
 
-1. Build `Grok Bot Updater.app` (menu bar companion)
-2. Install LaunchAgent `com.xinli.grok-bot-auto-updater` (every 30 minutes)
-3. Install LaunchAgent `com.xinli.grok-bot-auto-updater-tray` (open the menu bar app at login)
-4. Open the tray now
+1. Build `grok-bot-updater` (Swift CLI)
+2. Build `Grok Bot Updater.app` (menu bar companion)
+3. Install LaunchAgent `com.xinli.grok-bot-auto-updater` (every 30 minutes)
+4. Install LaunchAgent `com.xinli.grok-bot-auto-updater-tray` (open the menu bar app at login)
+5. Open the tray now
 
 ### Menu bar controls
 
@@ -52,11 +52,18 @@ This will:
 ### Manual CLI
 
 ```bash
-python3 grok_bot_updater.py --check-only
-python3 grok_bot_updater.py --verbose
-python3 grok_bot_updater.py --status
-python3 grok_bot_updater.py --set-paused true
-python3 grok_bot_updater.py --set-paused false
+./grok-bot-updater --check-only
+./grok-bot-updater --verbose
+./grok-bot-updater --status
+./grok-bot-updater --set-paused true
+./grok-bot-updater --set-paused false
+```
+
+Rebuild without reinstalling agents:
+
+```bash
+./build.sh
+./tray/build_app.sh
 ```
 
 Logs: `~/Library/Logs/grok-bot-auto-updater/updater.log`  
@@ -79,7 +86,7 @@ State / backups / `status.json`: `~/Library/Application Support/grok-bot-auto-up
 7. Replace the app, clear quarantine xattr, launch with `open -a`.
 8. Confirm `desktop-status.json` `appVersion` (and prefer `signedIn: true`). On failure, restore backup and relaunch.
 
-The tray only **orchestrates** this script; it does not download or replace the app itself.
+The tray only **orchestrates** the Swift CLI; it does not download or replace the app itself.
 
 ## Risks / limits
 
@@ -98,10 +105,10 @@ MIT — see [LICENSE](LICENSE). Copyright (c) 2026 Xin Li.
 这是给 Mac 上 **Grok Bot** 桌面客户端用的非官方自动更新工具，并带有**菜单栏托盘**，普通人也能查看状态和控制：
 
 - 菜单栏图标（标题 **GB↑**）：看当前版本、上次检查结果、暂停/恢复、立即检查、打开日志。若图标太多被收进 `«`，可按住 ⌘ 拖动调整顺序
-- 后台 LaunchAgent **每 30 分钟**跑同一套 Python 更新脚本
+- 后台 LaunchAgent **每 30 分钟**跑同一套 **Swift** 更新程序
 - 托盘与定时任务共用**文件锁**和**暂停标志**，不会两套同时安装
 
-安装：`./install.sh`（会编译菜单栏应用并加载两个 LaunchAgent）  
+安装：`./install.sh`（会编译 CLI + 菜单栏应用并加载两个 LaunchAgent）  
 卸载：`./uninstall.sh`  
 日志：`~/Library/Logs/grok-bot-auto-updater/updater.log`
 

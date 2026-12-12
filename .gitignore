@@ -1,11 +1,11 @@
-__pycache__/
-*.pyc
 .DS_Store
 *.log
 tmp/
 backups/
 .last*
 tray/assets/
+tray/.generate_icon
+grok-bot-updater
 Grok Bot Updater.app/
 verify-shots/
 *.tgz

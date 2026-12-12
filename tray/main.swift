@@ -11,8 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var rootDir: URL!
     private var stateDir: URL!
     private var logPath: URL!
-    private var pythonPath = "/usr/bin/python3"
-    private var updaterScript: URL!
+    private var updaterBinary: URL!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         resolvePaths()
@@ -21,7 +20,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let img = menuBarImage()
             button.image = img
             button.image?.isTemplate = true
-            // Text makes the item obvious next to other extras (and in screenshots).
             button.title = "GB↑"
             button.toolTip = "Grok Bot Updater"
             button.appearsDisabled = false
@@ -34,16 +32,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.refreshButton()
         }
         RunLoop.main.add(refreshTimer!, forMode: .common)
-        // Refresh status file once at launch (no network).
         runUpdater(arguments: ["--status"], wait: false)
         refreshButton()
     }
 
     private func resolvePaths() {
         let appUrl = Bundle.main.bundleURL
-        // Prefer sibling of the .app (repo layout): ~/grok-bot-auto-updater/Grok Bot Updater.app
         let siblingRoot = appUrl.deletingLastPathComponent()
-        let candidate = siblingRoot.appendingPathComponent("grok_bot_updater.py")
+        let candidate = siblingRoot.appendingPathComponent("grok-bot-updater")
         if FileManager.default.fileExists(atPath: candidate.path) {
             rootDir = siblingRoot
         } else if let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
@@ -58,7 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             rootDir = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("grok-bot-auto-updater")
         }
-        updaterScript = rootDir.appendingPathComponent("grok_bot_updater.py")
+        updaterBinary = rootDir.appendingPathComponent("grok-bot-updater")
         stateDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
             .appendingPathComponent("grok-bot-auto-updater")
         logPath = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first!
@@ -72,7 +68,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             img.size = NSSize(width: 18, height: 18)
             return img
         }
-        // Fallback: draw a simple up-arrow template.
         let size = NSSize(width: 18, height: 18)
         let img = NSImage(size: size)
         img.lockFocus()
@@ -108,7 +103,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func refreshButton() {
         let st = loadStatus()
         let result = (st["lastResult"] as? String) ?? ""
-        let paused = (st["paused"] as? Bool) ?? FileManager.default.fileExists(atPath: stateDir.appendingPathComponent("paused").path)
+        let paused = (st["paused"] as? Bool)
+            ?? FileManager.default.fileExists(atPath: stateDir.appendingPathComponent("paused").path)
         let running = (st["running"] as? Bool) ?? false
         var tip = "Grok Bot Updater"
         if let ver = st["installedVersion"] as? String { tip += " · \(ver)" }
@@ -128,7 +124,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.removeAllItems()
         let st = loadStatus()
         let ver = (st["installedVersion"] as? String) ?? "?"
-        let paused = (st["paused"] as? Bool) ?? FileManager.default.fileExists(atPath: stateDir.appendingPathComponent("paused").path)
+        let paused = (st["paused"] as? Bool)
+            ?? FileManager.default.fileExists(atPath: stateDir.appendingPathComponent("paused").path)
         let running = (st["running"] as? Bool) ?? false
         let result = (st["lastResult"] as? String) ?? ""
         let message = (st["lastMessage"] as? String) ?? ""
@@ -144,7 +141,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem.isEnabled = false
 
         if busy {
-            let busyItem = menu.addItem(withTitle: result == "installing" ? "状态：正在安装…" : "状态：正在检查…", action: nil, keyEquivalent: "")
+            let busyItem = menu.addItem(
+                withTitle: result == "installing" ? "状态：正在安装…" : "状态：正在检查…",
+                action: nil,
+                keyEquivalent: ""
+            )
             busyItem.isEnabled = false
         }
 
@@ -177,7 +178,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func shortTime(_ iso: String) -> String {
-        // Show local-looking substring; full ISO already local from Python.
         if iso.count >= 19 {
             let idx = iso.index(iso.startIndex, offsetBy: 11)
             let end = iso.index(iso.startIndex, offsetBy: 16)
@@ -209,7 +209,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func quitTray() {
-        // Stop KeepAlive relaunch for this session by bootout, then quit.
         let label = "com.xinli.grok-bot-auto-updater-tray"
         let uid = getuid()
         let task = Process()
@@ -224,13 +223,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if checkTask?.isRunning == true && !wait {
             return
         }
-        guard FileManager.default.fileExists(atPath: updaterScript.path) else {
-            writeLocalStatusError("找不到 grok_bot_updater.py：\(updaterScript.path)")
+        guard FileManager.default.fileExists(atPath: updaterBinary.path) else {
+            writeLocalStatusError("找不到 grok-bot-updater：\(updaterBinary.path)")
             return
         }
         let task = Process()
-        task.executableURL = URL(fileURLWithPath: pythonPath)
-        task.arguments = [updaterScript.path] + arguments
+        task.executableURL = updaterBinary
+        task.arguments = arguments
         task.currentDirectoryURL = rootDir
         let out = FileHandle.nullDevice
         task.standardOutput = out
@@ -247,14 +246,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     DispatchQueue.main.async {
                         self?.checkTask = nil
                         self?.refreshButton()
-                        if let menu = self?.statusItem.menu, menu.supermenu != nil || true {
-                            // Menu may be closed; next open rebuilds.
-                        }
                     }
                 }
             }
         } catch {
-            writeLocalStatusError("无法启动更新脚本: \(error.localizedDescription)")
+            writeLocalStatusError("无法启动更新程序: \(error.localizedDescription)")
         }
     }
 
@@ -266,7 +262,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         obj["lastMessage"] = message
         obj["lastError"] = message
         obj["running"] = false
-        if let data = try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys]) {
+        if let data = try? JSONSerialization.data(
+            withJSONObject: obj,
+            options: [.prettyPrinted, .sortedKeys]
+        ) {
             try? data.write(to: path)
         }
     }

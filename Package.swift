@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "grok-bot-auto-updater",
+    name: "grok-bot-keeper",
     platforms: [
         .macOS(.v13),
     ],
     products: [
-        .executable(name: "grok-bot-updater", targets: ["grok-bot-updater"]),
+        .executable(name: "grok-bot-keeper", targets: ["grok-bot-keeper"]),
         .library(name: "UpdaterCore", targets: ["UpdaterCore"]),
     ],
     targets: [
@@ -16,9 +16,9 @@ let package = Package(
             path: "Sources/UpdaterCore"
         ),
         .executableTarget(
-            name: "grok-bot-updater",
+            name: "grok-bot-keeper",
             dependencies: ["UpdaterCore"],
-            path: "Sources/grok-bot-updater"
+            path: "Sources/grok-bot-keeper"
         ),
         .testTarget(
             name: "UpdaterCoreTests",

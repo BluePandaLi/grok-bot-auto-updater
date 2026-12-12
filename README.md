@@ -1,17 +1,15 @@
-# Grok Bot Auto Updater
+# Grok Bot Keeper
 
-Unofficial background updater for the **Grok Bot** macOS desktop app, with a **menu bar tray** ordinary people can use.
+Keep **Grok Bot** online on macOS — and keep it up to date. Menu bar companion ordinary people can use.
 
-It watches the official Cursor/Grok Bot update feed, downloads the zip when a newer version is published, verifies the Developer ID signature (Team ID `DCNK4UB866`, bundle id `com.anysphere.sand`), backs up the current app, replaces `/Applications/Grok Bot.app`, and relaunches it.
-
-It can also **keep Grok Bot online**: if the app crashes or stops updating its status for too long, a keepalive job relaunches it.
+**Keepalive** relaunches Grok Bot if it crashes or stops responding. **Auto-update** watches the official Cursor/Grok Bot feed, downloads the zip when a newer version is published, verifies the Developer ID signature (Team ID `DCNK4UB866`, bundle id `com.anysphere.sand`), backs up the current app, replaces `/Applications/Grok Bot.app`, and relaunches it.
 
 > Not affiliated with Anysphere / Cursor / xAI. Use at your own risk.
 
 ## Features
 
-- Installs like a normal Mac app to **`/Applications/Grok Bot Updater.app`**
-- **Menu bar icon** titled **GB↑** — version, online status, last update check, pause/resume, check now, open logs. If the menu bar is crowded, macOS may tuck it under the overflow chevron (`«`); hold ⌘ and drag icons to reorder
+- Installs like a normal Mac app to **`/Applications/Grok Bot Keeper.app`**
+- **Menu bar icon** titled **GK↑** — version, online status, last update check, pause/resume, check now, open logs. If the menu bar is crowded, macOS may tuck it under the overflow chevron (`«`); hold ⌘ and drag icons to reorder
 - **Update LaunchAgent** every **30 minutes** (+ at login)
 - **Keepalive LaunchAgent** every **60 seconds** — relaunch after crash or unresponsive status
 - Shared **file lock** so tray, updater, and keepalive never fight an install
@@ -35,11 +33,11 @@ cd ~/grok-bot-auto-updater   # or wherever you cloned the repo
 
 This will:
 
-1. Build `Grok Bot Updater.app` (menu bar + embedded `grok-bot-updater` CLI)
-2. Install it to **`/Applications/Grok Bot Updater.app`**
-3. Install LaunchAgent `com.xinli.grok-bot-auto-updater` (update every 30 minutes)
-4. Install LaunchAgent `com.xinli.grok-bot-auto-updater-keepalive` (every 60 seconds)
-5. Install LaunchAgent `com.xinli.grok-bot-auto-updater-tray` (open the menu bar app at login)
+1. Build `Grok Bot Keeper.app` (menu bar + embedded `grok-bot-keeper` CLI)
+2. Install it to **`/Applications/Grok Bot Keeper.app`**
+3. Install LaunchAgent `com.xinli.grok-bot-keeper` (update every 30 minutes)
+4. Install LaunchAgent `com.xinli.grok-bot-keeper-keepalive` (every 60 seconds)
+5. Install LaunchAgent `com.xinli.grok-bot-keeper-tray` (open the menu bar app at login)
 6. Open the app now
 
 After install you can open it from Launchpad / Applications like any other app.
@@ -57,8 +55,8 @@ After install you can open it from Launchpad / Applications like any other app.
 | Keepalive | Whether keepalive is on (every 60 seconds) |
 | Pause / resume keepalive | Pause flag for crash / unresponsive relaunch |
 | Check online now | Runs `--ensure-running` once |
-| Open log | Opens `updater.log` |
-| Reveal in Finder | Reveals `/Applications/Grok Bot Updater.app` |
+| Open log | Opens `keeper.log` |
+| Reveal in Finder | Reveals `/Applications/Grok Bot Keeper.app` |
 | Quit menu bar | Quits the tray icon until next login (scheduled jobs keep running) |
 
 ### Keepalive behavior
@@ -78,7 +76,7 @@ Note: with keepalive on, intentionally quitting Grok Bot will also get it relaun
 The updater binary lives inside the app bundle:
 
 ```bash
-BIN="/Applications/Grok Bot Updater.app/Contents/MacOS/grok-bot-updater"
+BIN="/Applications/Grok Bot Keeper.app/Contents/MacOS/grok-bot-keeper"
 
 "$BIN" --check-only
 "$BIN" --verbose
@@ -109,8 +107,8 @@ Unit tests:
 swift test
 ```
 
-Logs: `~/Library/Logs/grok-bot-auto-updater/updater.log`  
-State / backups / `status.json`: `~/Library/Application Support/grok-bot-auto-updater/`
+Logs: `~/Library/Logs/grok-bot-keeper/keeper.log`  
+State / backups / `status.json`: `~/Library/Application Support/grok-bot-keeper/`
 
 ## Uninstall
 
@@ -118,11 +116,11 @@ State / backups / `status.json`: `~/Library/Application Support/grok-bot-auto-up
 ./uninstall.sh
 ```
 
-Removes LaunchAgents and deletes `/Applications/Grok Bot Updater.app`.  
+Removes LaunchAgents and deletes `/Applications/Grok Bot Keeper.app`.  
 State and logs are left in place; delete manually for a full cleanup:
 
-- `~/Library/Application Support/grok-bot-auto-updater`
-- `~/Library/Logs/grok-bot-auto-updater`
+- `~/Library/Application Support/grok-bot-keeper`
+- `~/Library/Logs/grok-bot-keeper`
 
 ## How it works
 
@@ -152,20 +150,18 @@ MIT — see [LICENSE](LICENSE). Copyright (c) 2026 Xin Li.
 
 ---
 
-# Grok Bot 自动更新工具（中文）
+# Grok Bot Keeper（中文）
 
-面向 Mac 上 **Grok Bot** 桌面客户端的非官方后台更新工具，带有普通人也能用的**菜单栏托盘**。
+让 Mac 上的 **Grok Bot** 保持在线，并自动更新。带有普通人也能用的**菜单栏托盘**。
 
-它会监视 Cursor / Grok Bot 官方更新源；发现新版本后下载 zip，校验 Developer ID 签名（Team ID `DCNK4UB866`，bundle id `com.anysphere.sand`），备份当前应用，替换 `/Applications/Grok Bot.app`，再重新启动。
-
-同时支持**保活**：若 Grok Bot 崩溃退出，或长时间无响应，会自动重新拉起。
+**保活**：崩溃或长时间无响应时自动重新拉起。**自动更新**：监视 Cursor / Grok Bot 官方更新源；发现新版本后下载 zip，校验 Developer ID 签名（Team ID `DCNK4UB866`，bundle id `com.anysphere.sand`），备份当前应用，替换 `/Applications/Grok Bot.app`，再重新启动。
 
 > 与 Anysphere / Cursor / xAI 无关。使用风险自负。
 
 ## 功能
 
-- 像普通 Mac 软件一样安装到 **`/Applications/Grok Bot Updater.app`**
-- 菜单栏图标标题 **GB↑**：版本、在线状态、上次更新检查、暂停/恢复、立即检查、打开日志。图标过多时可能收进 `«`；按住 ⌘ 可拖动排序
+- 像普通 Mac 软件一样安装到 **`/Applications/Grok Bot Keeper.app`**
+- 菜单栏图标标题 **GK↑**：版本、在线状态、上次更新检查、暂停/恢复、立即检查、打开日志。图标过多时可能收进 `«`；按住 ⌘ 可拖动排序
 - **更新 LaunchAgent**：每 **30 分钟**检查一次（登录时也会跑）
 - **保活 LaunchAgent**：每 **60 秒**检查一次——崩溃或无响应时重新拉起
 - 托盘、更新任务、保活共用**文件锁**，不会同时安装
@@ -189,11 +185,11 @@ cd ~/grok-bot-auto-updater   # 或你克隆仓库的路径
 
 安装脚本会：
 
-1. 编译 `Grok Bot Updater.app`（菜单栏 + 内嵌 `grok-bot-updater` CLI）
-2. 安装到 **`/Applications/Grok Bot Updater.app`**
-3. 安装 LaunchAgent `com.xinli.grok-bot-auto-updater`（每 30 分钟更新检查）
-4. 安装 LaunchAgent `com.xinli.grok-bot-auto-updater-keepalive`（每 60 秒保活）
-5. 安装 LaunchAgent `com.xinli.grok-bot-auto-updater-tray`（登录时打开菜单栏）
+1. 编译 `Grok Bot Keeper.app`（菜单栏 + 内嵌 `grok-bot-keeper` CLI）
+2. 安装到 **`/Applications/Grok Bot Keeper.app`**
+3. 安装 LaunchAgent `com.xinli.grok-bot-keeper`（每 30 分钟更新检查）
+4. 安装 LaunchAgent `com.xinli.grok-bot-keeper-keepalive`（每 60 秒保活）
+5. 安装 LaunchAgent `com.xinli.grok-bot-keeper-tray`（登录时打开菜单栏）
 6. 立即打开应用
 
 装好后可从启动台 / 应用程序里打开，和其他软件一样。
@@ -211,8 +207,8 @@ cd ~/grok-bot-auto-updater   # 或你克隆仓库的路径
 | 保活 | 保活是否开启（每 60 秒） |
 | 暂停 / 恢复保活 | 只影响崩溃 / 无响应时的拉起 |
 | 立即检查在线 | 立刻跑一次 `--ensure-running` |
-| 打开日志 | 打开 `updater.log` |
-| 在 Finder 中显示 | 显示 `/Applications/Grok Bot Updater.app` |
+| 打开日志 | 打开 `keeper.log` |
+| 在 Finder 中显示 | 显示 `/Applications/Grok Bot Keeper.app` |
 | 退出菜单栏 | 关掉托盘图标直到下次登录（定时任务仍继续） |
 
 ### 保活行为
@@ -232,7 +228,7 @@ cd ~/grok-bot-auto-updater   # 或你克隆仓库的路径
 更新程序在 app 包内：
 
 ```bash
-BIN="/Applications/Grok Bot Updater.app/Contents/MacOS/grok-bot-updater"
+BIN="/Applications/Grok Bot Keeper.app/Contents/MacOS/grok-bot-keeper"
 
 "$BIN" --check-only
 "$BIN" --verbose
@@ -263,8 +259,8 @@ BIN="/Applications/Grok Bot Updater.app/Contents/MacOS/grok-bot-updater"
 swift test
 ```
 
-日志：`~/Library/Logs/grok-bot-auto-updater/updater.log`  
-状态 / 备份 / `status.json`：`~/Library/Application Support/grok-bot-auto-updater/`
+日志：`~/Library/Logs/grok-bot-keeper/keeper.log`  
+状态 / 备份 / `status.json`：`~/Library/Application Support/grok-bot-keeper/`
 
 ## 卸载
 
@@ -272,11 +268,11 @@ swift test
 ./uninstall.sh
 ```
 
-会移除 LaunchAgent，并删除 `/Applications/Grok Bot Updater.app`。  
+会移除 LaunchAgent，并删除 `/Applications/Grok Bot Keeper.app`。  
 状态与日志不会自动删除；彻底清理请手动删：
 
-- `~/Library/Application Support/grok-bot-auto-updater`
-- `~/Library/Logs/grok-bot-auto-updater`
+- `~/Library/Application Support/grok-bot-keeper`
+- `~/Library/Logs/grok-bot-keeper`
 
 ## 工作原理
 

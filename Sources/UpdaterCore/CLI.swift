@@ -30,7 +30,7 @@ enum CLIParseError: Error, Equatable, CustomStringConvertible {
 
 public enum UpdaterCLI {
     public static let helpText = """
-        Grok Bot auto updater (official feed + signature checks)
+        Grok Bot Keeper — keepalive + official update feed
 
         Options:
           --check-only          Only query the feed; do not install
@@ -162,7 +162,7 @@ public enum UpdaterCLI {
                 return (result["ok"] as? Bool) == false ? 1 : 0
             }
 
-            UpdaterLog.info("grok-bot-auto-updater starting")
+            UpdaterLog.info("grok-bot-keeper starting")
 
             let lock = UpdateLock(stateDir: stateDir)
             guard try lock.acquire(blocking: false) else {

@@ -10,12 +10,12 @@ enum LogLevel: Int {
 enum UpdaterLog {
     private static var level: LogLevel = .info
     private static var fileHandle: FileHandle?
-    private static let queue = DispatchQueue(label: "grok-bot-auto-updater.log")
+    private static let queue = DispatchQueue(label: "grok-bot-keeper.log")
 
     static func setup(logDir: URL, verbose: Bool) throws {
         try FileManager.default.createDirectory(at: logDir, withIntermediateDirectories: true)
         level = verbose ? .debug : .info
-        let logFile = logDir.appendingPathComponent("updater.log")
+        let logFile = logDir.appendingPathComponent("keeper.log")
         if !FileManager.default.fileExists(atPath: logFile.path) {
             FileManager.default.createFile(atPath: logFile.path, contents: nil)
         }

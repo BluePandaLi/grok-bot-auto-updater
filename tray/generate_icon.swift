@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 
-/// Generate AppIcon.icns and MenuBarIcon.png for Grok Bot Updater.
+/// Generate AppIcon.icns and MenuBarIcon.png for Grok Bot Keeper (menu bar companion).
 /// Teal circle + white up-arrow. Not the official Grok Bot mark.
 
 func drawIcon(size: CGFloat, template: Bool) -> NSImage {

@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 
-// Grok Bot Updater — menu bar companion for the unofficial auto updater.
+// Grok Bot Keeper — menu bar companion (keepalive + auto update).
 // MIT License. Copyright (c) 2026 Xin Li.
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -19,8 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let img = menuBarImage()
             button.image = img
             button.image?.isTemplate = true
-            button.title = "GB↑"
-            button.toolTip = "Grok Bot Updater"
+            button.title = "GK↑"
+            button.toolTip = "Grok Bot Keeper"
             button.appearsDisabled = false
         }
         let menu = NSMenu()
@@ -39,10 +39,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Prefer the CLI embedded next to the tray executable inside the .app bundle.
         let bundle = Bundle.main.bundleURL
         let embedded = bundle
-            .appendingPathComponent("Contents/MacOS/grok-bot-updater")
+            .appendingPathComponent("Contents/MacOS/grok-bot-keeper")
         let sibling = bundle
             .deletingLastPathComponent()
-            .appendingPathComponent("grok-bot-updater")
+            .appendingPathComponent("grok-bot-keeper")
         if FileManager.default.fileExists(atPath: embedded.path) {
             updaterBinary = embedded
         } else if FileManager.default.fileExists(atPath: sibling.path) {
@@ -52,9 +52,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             updaterBinary = embedded
         }
         stateDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("grok-bot-auto-updater")
+            .appendingPathComponent("grok-bot-keeper")
         logPath = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first!
-            .appendingPathComponent("Logs/grok-bot-auto-updater/updater.log")
+            .appendingPathComponent("Logs/grok-bot-keeper/keeper.log")
     }
 
     private func menuBarImage() -> NSImage {
@@ -105,7 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             ?? FileManager.default.fileExists(atPath: stateDir.appendingPathComponent("keepalive-paused").path)
         let running = (st["running"] as? Bool) ?? false
         let botRunning = st["grokBotRunning"] as? Bool
-        var tip = "Grok Bot Updater"
+        var tip = "Grok Bot Keeper"
         if let ver = st["installedVersion"] as? String { tip += " · \(ver)" }
         if let botRunning {
             tip += botRunning ? " · 在线" : " · 离线"
@@ -320,7 +320,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func quitTray() {
-        let label = "com.xinli.grok-bot-auto-updater-tray"
+        let label = "com.xinli.grok-bot-keeper-tray"
         let uid = getuid()
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/bin/launchctl")
@@ -335,7 +335,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         guard FileManager.default.fileExists(atPath: updaterBinary.path) else {
-            writeLocalStatusError("找不到 grok-bot-updater：\(updaterBinary.path)")
+            writeLocalStatusError("找不到 grok-bot-keeper：\(updaterBinary.path)")
             return
         }
         let task = Process()

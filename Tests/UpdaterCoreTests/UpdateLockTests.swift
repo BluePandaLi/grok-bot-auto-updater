@@ -28,7 +28,7 @@ final class UpdateLockTests: XCTestCase {
         defer { lock.release() }
 
         // Hold lock in parent; child tries non-blocking acquire via flock helper.
-        let lockPath = tempDir.appendingPathComponent(Constants.lockName).path
+        let lockPath = tempDir.appendingPathComponent(Constants.lockName).path // keeper.lock
         let script = """
         import fcntl, os, sys
         fd = os.open(sys.argv[1], os.O_RDWR)

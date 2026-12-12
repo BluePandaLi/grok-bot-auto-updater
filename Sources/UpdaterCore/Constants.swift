@@ -9,12 +9,12 @@ enum Constants {
     static let desktopStatusPath = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/Grok Bot/desktop-status.json")
     static let defaultStateDir = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Application Support/grok-bot-auto-updater")
+        .appendingPathComponent("Library/Application Support/grok-bot-keeper")
     static let defaultLogDir = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Logs/grok-bot-auto-updater")
+        .appendingPathComponent("Library/Logs/grok-bot-keeper")
     static let userAgent =
-        "grok-bot-auto-updater/1.3 (+https://github.com/BluePandaLi/grok-bot-auto-updater)"
-    static let lockName = "updater.lock"
+        "grok-bot-keeper/1.4 (+https://github.com/BluePandaLi/grok-bot-auto-updater)"
+    static let lockName = "keeper.lock"
     static let pauseName = "paused"
     static let keepalivePauseName = "keepalive-paused"
     static let statusName = "status.json"
